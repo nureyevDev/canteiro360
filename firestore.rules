@@ -1,0 +1,66 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasProfile() {
+      return isSignedIn() && exists(/databases/$(database)/documents/profiles/$(request.auth.uid));
+    }
+
+    function userRole() {
+      return get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role;
+    }
+
+    function isAdmin() {
+      return hasProfile() && userRole() == 'admin';
+    }
+
+    function canEdit() {
+      return hasProfile() && (userRole() == 'admin' || userRole() == 'encarregado');
+    }
+
+    // Cada usuário lê o próprio perfil; apenas admin lista/edita todos
+    match /profiles/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if isAdmin();
+    }
+
+    match /obras/{id} {
+      allow read: if hasProfile();
+      allow write: if isAdmin();
+    }
+
+    match /materiais/{id} {
+      allow read: if hasProfile();
+      allow write: if canEdit();
+    }
+
+    match /movimentacoes/{id} {
+      allow read: if hasProfile();
+      allow create: if canEdit();
+      allow update, delete: if isAdmin();
+    }
+
+    match /pedidos/{id} {
+      allow read: if hasProfile();
+      allow write: if canEdit();
+    }
+
+    match /trabalhadores/{id} {
+      allow read: if hasProfile();
+      allow write: if canEdit();
+    }
+
+    match /presencas/{id} {
+      allow read: if hasProfile();
+      allow write: if canEdit();
+    }
+
+    match /quentinhas/{id} {
+      allow read: if hasProfile();
+      allow write: if canEdit();
+    }
+  }
+}
