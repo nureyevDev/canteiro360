@@ -39,3 +39,19 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# firebase (cache, logs e eventuais chaves privadas)
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+*firebase-adminsdk*.json
+serviceAccountKey.json
+
+# windows
+Thumbs.db
+desktop.ini
+
+# vscode (ignora extensões/preferências locais, mantendo só o settings.json)
+.vscode/*
+!.vscode/settings.json
