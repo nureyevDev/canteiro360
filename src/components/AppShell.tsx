@@ -1,6 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
+
+function subscribeOnline(callback: () => void) {
+  window.addEventListener('online', callback);
+  window.addEventListener('offline', callback);
+  return () => {
+    window.removeEventListener('online', callback);
+    window.removeEventListener('offline', callback);
+  };
+}
+
+function getOnlineSnapshot() {
+  return navigator.onLine;
+}
+
+function getServerSnapshot() {
+  return true;
+}
 import {
   HardHat,
   LayoutDashboard,
@@ -55,19 +72,11 @@ export function AppShell({
   onLogout,
   children,
 }: Props) {
-  const [online, setOnline] = useState(true);
-
-  useEffect(() => {
-    setOnline(navigator.onLine);
-    const goOnline = () => setOnline(true);
-    const goOffline = () => setOnline(false);
-    window.addEventListener('online', goOnline);
-    window.addEventListener('offline', goOffline);
-    return () => {
-      window.removeEventListener('online', goOnline);
-      window.removeEventListener('offline', goOffline);
-    };
-  }, []);
+const online = useSyncExternalStore(
+  subscribeOnline,
+  getOnlineSnapshot,
+  getServerSnapshot
+);
 
   const badgeFor = (id: Aba) => {
     if (id === 'materiais' && alertasEstoque > 0) return alertasEstoque;
