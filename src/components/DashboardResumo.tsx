@@ -17,7 +17,14 @@ import type {
   Presenca,
   QuentinhasRegistro,
 } from '@/types/obra';
-import { formatMoeda, formatNumero, formatTimestampBR } from '@/lib/utils';
+import {
+  formatDataBR,
+  formatMoeda,
+  formatNumero,
+  formatTimestampBR,
+  getQuinzenaInfo,
+  hojeISO,
+} from '@/lib/utils';
 import type { Aba } from './AppShell';
 
 interface Props {
@@ -43,10 +50,16 @@ export function DashboardResumo({
   const pedidosAbertos = pedidos.filter(
     (p) => p.status === 'pendente' || p.status === 'aprovado'
   );
-  const folhaTotal = presencas.reduce((acc, p) => {
-    const val = Number(p.valor_diaria_registrado);
-    return acc + (p.status === 'presente' ? val : p.status === 'meia' ? val / 2 : 0);
-  }, 0);
+
+  // Calcula apenas as presenças da quinzena atual (01–15 ou 16–fim do mês)
+  const quinzena = getQuinzenaInfo(hojeISO());
+  const folhaQuinzena = presencas
+    .filter((p) => p.data >= quinzena.inicio && p.data <= quinzena.fim)
+    .reduce((acc, p) => {
+      const val = Number(p.valor_diaria_registrado);
+      return acc + (p.status === 'presente' ? val : p.status === 'meia' ? val / 2 : 0);
+    }, 0);
+
   const totalQtdComida = quentinhas.reduce((acc, q) => acc + Number(q.quantidade), 0);
   const totalValorComida = quentinhas.reduce(
     (acc, q) => acc + Number(q.quantidade) * Number(q.valor_unitario),
@@ -55,9 +68,9 @@ export function DashboardResumo({
 
   const cards = [
     {
-      label: 'Folha acumulada',
-      value: formatMoeda(folhaTotal),
-      sub: 'Somatório das presenças',
+      label: 'Folha da quinzena',
+      value: formatMoeda(folhaQuinzena),
+      sub: `${formatDataBR(quinzena.inicio).slice(0, 5)} a ${formatDataBR(quinzena.fim).slice(0, 5)}`,
       icon: Wallet,
       color: 'bg-emerald-50 text-emerald-700',
       aba: 'efetivo' as Aba,
@@ -141,9 +154,13 @@ export function DashboardResumo({
               {criticos.slice(0, 6).map((m) => {
                 const atual = Number(m.estoque_atual);
                 const min = Number(m.estoque_minimo);
-                const pct = min > 0 ? Math.min(100, Math.max(0, Math.round((atual / min) * 100))) : 0;
+                const pct =
+                  min > 0 ? Math.min(100, Math.max(0, Math.round((atual / min) * 100))) : 0;
                 return (
-                  <div key={m.id} className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5">
+                  <div
+                    key={m.id}
+                    className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5"
+                  >
                     <div className="flex justify-between items-center text-sm mb-2">
                       <span className="font-semibold text-slate-800">{m.nome}</span>
                       <span className="font-bold text-rose-600 tabular-nums">
@@ -210,7 +227,9 @@ export function DashboardResumo({
                         <Icon className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-slate-800 truncate">{matNome}</p>
+                        <p className="text-sm font-semibold text-slate-800 truncate">
+                          {matNome}
+                        </p>
                         <p className="text-[11px] text-slate-500 truncate">
                           {mov.tipo === 'ajuste_contagem'
                             ? `Contagem → saldo ${formatNumero(mov.saldo_novo ?? mov.quantidade, 2)}`

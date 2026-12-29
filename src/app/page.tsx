@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
-import { collection, doc, limit, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { HardHat, Loader2 } from 'lucide-react';
 import { auth, db } from '@/lib/firebase';
 import { criarObraInicial } from '@/lib/obraService';
@@ -15,6 +15,7 @@ import { FerroPanel } from '@/components/FerroPanel';
 import { PedidosPanel } from '@/components/PedidosPanel';
 import { EfetivoPanel } from '@/components/EfetivoPanel';
 import { QuentinhasPanel } from '@/components/QuentinhasPanel';
+import { NovaObraModal } from '@/components/NovaObraModal';
 import type {
   Material,
   Movimentacao,
@@ -26,14 +27,18 @@ import type {
   Trabalhador,
 } from '@/types/obra';
 
+const STORAGE_OBRA_KEY = 'canteiro360_obra_id';
+
 export default function HomePage() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileMissing, setProfileMissing] = useState(false);
 
-  const [obra, setObra] = useState<Obra | null>(null);
+  const [obras, setObras] = useState<Obra[]>([]);
+  const [selectedObraId, setSelectedObraId] = useState('');
   const [obraLoaded, setObraLoaded] = useState(false);
+  const [showNovaObra, setShowNovaObra] = useState(false);
   const [aba, setAba] = useState<Aba>('resumo');
 
   // Form da primeira obra
@@ -41,13 +46,33 @@ export default function HomePage() {
   const [novaObraEnd, setNovaObraEnd] = useState('');
   const [criandoObra, setCriandoObra] = useState(false);
 
-  // Dados em tempo real
+  // Dados em tempo real da obra selecionada
   const [materiais, setMateriais] = useState<Material[]>([]);
   const [movimentacoes, setMovimentacoes] = useState<Movimentacao[]>([]);
   const [pedidos, setPedidos] = useState<PedidoCompra[]>([]);
   const [trabalhadores, setTrabalhadores] = useState<Trabalhador[]>([]);
   const [presencas, setPresencas] = useState<Presenca[]>([]);
   const [quentinhas, setQuentinhas] = useState<QuentinhasRegistro[]>([]);
+
+  const obraAtiva = obras.find((o) => o.id === selectedObraId) ?? obras[0] ?? null;
+
+  function limparDadosObra() {
+    setMateriais([]);
+    setMovimentacoes([]);
+    setPedidos([]);
+    setTrabalhadores([]);
+    setPresencas([]);
+    setQuentinhas([]);
+  }
+
+  function handleSelectObra(obraId: string) {
+    if (obraId === selectedObraId) return;
+    setSelectedObraId(obraId);
+    limparDadosObra();
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(STORAGE_OBRA_KEY, obraId);
+    }
+  }
 
   // 1. Sessão Firebase Auth
   useEffect(() => {
@@ -57,8 +82,10 @@ export default function HomePage() {
       if (!currentUser) {
         setProfile(null);
         setProfileMissing(false);
-        setObra(null);
+        setObras([]);
+        setSelectedObraId('');
         setObraLoaded(false);
+        limparDadosObra();
       }
     });
   }, []);
@@ -84,25 +111,31 @@ export default function HomePage() {
     );
   }, [user]);
 
-  // 3. Obra ativa
+  // 3. Todas as obras ativas em tempo real
   useEffect(() => {
     if (!profile) return;
-    const q = query(collection(db, 'obras'), where('ativa', '==', true), limit(1));
+    const q = query(collection(db, 'obras'), where('ativa', '==', true));
     return onSnapshot(q, (snap) => {
-      if (!snap.empty) {
-        const d = snap.docs[0];
-        setObra({ id: d.id, ...(d.data() as Omit<Obra, 'id'>) });
-      } else {
-        setObra(null);
-      }
+      const list = snap.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Omit<Obra, 'id'>) }))
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+
+      setObras(list);
+      setSelectedObraId((prev) => {
+        if (prev && list.some((o) => o.id === prev)) return prev;
+        const saved =
+          typeof window !== 'undefined' ? window.localStorage.getItem(STORAGE_OBRA_KEY) : null;
+        if (saved && list.some((o) => o.id === saved)) return saved;
+        return list[0]?.id ?? '';
+      });
       setObraLoaded(true);
     });
   }, [profile]);
 
-  // 4. Assinaturas em tempo real da obra
+  // 4. Assinaturas em tempo real da obra selecionada
   useEffect(() => {
-    if (!obra?.id) return;
-    const oid = obra.id;
+    if (!obraAtiva?.id) return;
+    const oid = obraAtiva.id;
 
     const unsubMat = onSnapshot(
       query(collection(db, 'materiais'), where('obra_id', '==', oid)),
@@ -140,7 +173,7 @@ export default function HomePage() {
         const list = snap.docs
           .map((d) => ({ id: d.id, ...(d.data() as Omit<Trabalhador, 'id'>) }))
           .filter((t) => t.ativo !== false)
-          .sort((a, b) => a.nome.localeCompare(b.nome));
+          .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
         setTrabalhadores(list);
       }
     );
@@ -172,7 +205,7 @@ export default function HomePage() {
       unsubPres();
       unsubQuent();
     };
-  }, [obra?.id]);
+  }, [obraAtiva?.id]);
 
   if (!authReady) {
     return (
@@ -216,8 +249,8 @@ export default function HomePage() {
     );
   }
 
-  // Tela de inicialização da 1ª obra (com carga automática de materiais e tabela NBR 7480)
-  if (!obra) {
+  // Tela inicial se ainda não existir nenhuma obra ativa
+  if (!obraAtiva) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F4F6F9] p-4">
         <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200 p-7 shadow-sm space-y-4">
@@ -238,7 +271,8 @@ export default function HomePage() {
                 e.preventDefault();
                 setCriandoObra(true);
                 try {
-                  await criarObraInicial(novaObraNome, novaObraEnd);
+                  const id = await criarObraInicial(novaObraNome, novaObraEnd);
+                  handleSelectObra(id);
                 } catch (err: unknown) {
                   alert(err instanceof Error ? err.message : 'Erro ao criar obra.');
                 } finally {
@@ -280,6 +314,7 @@ export default function HomePage() {
   }
 
   const canEdit = profile.role === 'admin' || profile.role === 'encarregado';
+  const canCreateObra = profile.role === 'admin';
   const ferros = materiais.filter((m) => m.categoria === 'ferro');
   const alertasEstoque = materiais.filter(
     (m) => Number(m.estoque_atual) <= Number(m.estoque_minimo)
@@ -289,64 +324,86 @@ export default function HomePage() {
   ).length;
 
   return (
-    <AppShell
-      appName="Canteiro360"
-      obraNome={obra.nome}
-      usuarioNome={profile.nome}
-      role={profile.role}
-      aba={aba}
-      alertasEstoque={alertasEstoque}
-      pedidosAbertos={pedidosAbertos}
-      onChangeAba={setAba}
-      onLogout={() => signOut(auth)}
-    >
-      {aba === 'resumo' && (
-        <DashboardResumo
-          materiais={materiais}
-          movimentacoes={movimentacoes}
-          pedidos={pedidos}
-          presencas={presencas}
-          quentinhas={quentinhas}
-          onNavigate={setAba}
-        />
-      )}
-      {aba === 'materiais' && (
-        <MateriaisPanel
-          obraId={obra.id}
-          userId={user.uid}
-          materiais={materiais}
-          pedidos={pedidos}
-          canEdit={canEdit}
-        />
-      )}
-      {aba === 'ferro' && (
-        <FerroPanel obraId={obra.id} userId={user.uid} ferros={ferros} canEdit={canEdit} />
-      )}
-      {aba === 'pedidos' && (
-        <PedidosPanel
-          obraId={obra.id}
-          userId={user.uid}
-          materiais={materiais}
-          pedidos={pedidos}
-          canEdit={canEdit}
-        />
-      )}
-      {aba === 'efetivo' && (
-        <EfetivoPanel
-          obraId={obra.id}
-          trabalhadores={trabalhadores}
-          presencas={presencas}
-          canEdit={canEdit}
-        />
-      )}
-      {aba === 'quentinhas' && (
-        <QuentinhasPanel
-          obraId={obra.id}
-          userId={user.uid}
-          registros={quentinhas}
-          canEdit={canEdit}
-        />
-      )}
-    </AppShell>
+    <>
+      <AppShell
+        appName="Canteiro360"
+        obras={obras}
+        obraAtivaId={obraAtiva.id}
+        onSelectObra={handleSelectObra}
+        onOpenNovaObra={() => setShowNovaObra(true)}
+        canCreateObra={canCreateObra}
+        usuarioNome={profile.nome}
+        role={profile.role}
+        aba={aba}
+        alertasEstoque={alertasEstoque}
+        pedidosAbertos={pedidosAbertos}
+        onChangeAba={setAba}
+        onLogout={() => signOut(auth)}
+      >
+        {aba === 'resumo' && (
+          <DashboardResumo
+            materiais={materiais}
+            movimentacoes={movimentacoes}
+            pedidos={pedidos}
+            presencas={presencas}
+            quentinhas={quentinhas}
+            onNavigate={setAba}
+          />
+        )}
+        {aba === 'materiais' && (
+          <MateriaisPanel
+            key={obraAtiva.id}
+            obraId={obraAtiva.id}
+            userId={user.uid}
+            materiais={materiais}
+            pedidos={pedidos}
+            canEdit={canEdit}
+          />
+        )}
+        {aba === 'ferro' && (
+          <FerroPanel
+            key={obraAtiva.id}
+            obraId={obraAtiva.id}
+            userId={user.uid}
+            ferros={ferros}
+            canEdit={canEdit}
+          />
+        )}
+        {aba === 'pedidos' && (
+          <PedidosPanel
+            key={obraAtiva.id}
+            obraId={obraAtiva.id}
+            userId={user.uid}
+            materiais={materiais}
+            pedidos={pedidos}
+            canEdit={canEdit}
+          />
+        )}
+        {aba === 'efetivo' && (
+          <EfetivoPanel
+            key={obraAtiva.id}
+            obraId={obraAtiva.id}
+            trabalhadores={trabalhadores}
+            presencas={presencas}
+            canEdit={canEdit}
+          />
+        )}
+        {aba === 'quentinhas' && (
+          <QuentinhasPanel
+            key={obraAtiva.id}
+            obraId={obraAtiva.id}
+            userId={user.uid}
+            registros={quentinhas}
+            canEdit={canEdit}
+          />
+        )}
+      </AppShell>
+
+      <NovaObraModal
+        open={showNovaObra}
+        onClose={() => setShowNovaObra(false)}
+        onCreated={handleSelectObra}
+      />
+    </>
   );
 }

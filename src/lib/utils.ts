@@ -60,3 +60,68 @@ export function formatTimestampBR(value: unknown): string {
     minute: '2-digit',
   });
 }
+
+export interface QuinzenaInfo {
+  numero: 1 | 2;
+  inicio: string; // YYYY-MM-DD
+  fim: string;    // YYYY-MM-DD
+  label: string;  // ex.: 2ª quinzena de Dez/2026
+}
+
+const MESES_CURTOS = [
+  'Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun',
+  'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez',
+];
+
+export function getQuinzenaInfo(dataISO: string): QuinzenaInfo {
+  const base = dataISO || hojeISO();
+  const [yStr, mStr, dStr] = base.split('-');
+  const y = Number(yStr);
+  const m = Number(mStr); // 1..12
+  const d = Number(dStr);
+  const mm = String(m).padStart(2, '0');
+  const mesLabel = MESES_CURTOS[m - 1] ?? mm;
+
+  if (d <= 15) {
+    return {
+      numero: 1,
+      inicio: `${y}-${mm}-01`,
+      fim: `${y}-${mm}-15`,
+      label: `1ª quinzena de ${mesLabel}/${y}`,
+    };
+  }
+
+  // Day 0 do mês seguinte (índice 0-based == m) retorna o último dia do mês atual
+  const ultimoDia = new Date(y, m, 0).getDate();
+  return {
+    numero: 2,
+    inicio: `${y}-${mm}-16`,
+    fim: `${y}-${mm}-${String(ultimoDia).padStart(2, '0')}`,
+    label: `2ª quinzena de ${mesLabel}/${y}`,
+  };
+}
+
+export function deslocarQuinzena(dataISO: string, delta: -1 | 1): string {
+  const [yStr, mStr, dStr] = (dataISO || hojeISO()).split('-');
+  let y = Number(yStr);
+  let m = Number(mStr);
+  const d = Number(dStr);
+
+  if (delta === -1) {
+    if (d > 15) return `${y}-${String(m).padStart(2, '0')}-01`;
+    m -= 1;
+    if (m < 1) {
+      m = 12;
+      y -= 1;
+    }
+    return `${y}-${String(m).padStart(2, '0')}-16`;
+  }
+
+  if (d <= 15) return `${y}-${String(m).padStart(2, '0')}-16`;
+  m += 1;
+  if (m > 12) {
+    m = 1;
+    y += 1;
+  }
+  return `${y}-${String(m).padStart(2, '0')}-01`;
+}

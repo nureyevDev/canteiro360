@@ -83,6 +83,20 @@ export interface Trabalhador {
   ativo: boolean;
 }
 
+export type TipoChavePix = 'cpf' | 'cnpj' | 'celular' | 'email' | 'aleatoria';
+
+export interface Trabalhador {
+  id: string;
+  obra_id: string;
+  nome: string;
+  funcao: string;
+  tipo: TipoTrabalhador;
+  valor_diaria: number;
+  ativo: boolean;
+  pix_tipo?: TipoChavePix;
+  pix_chave?: string;
+}
+
 export type StatusPresenca = 'presente' | 'meia' | 'falta';
 
 export interface Presenca {

@@ -1,6 +1,23 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import {
+  Building2,
+  HardHat,
+  LayoutDashboard,
+  LogOut,
+  Package,
+  Plus,
+  Ruler,
+  ShoppingCart,
+  Users,
+  UtensilsCrossed,
+  Wifi,
+  WifiOff,
+} from 'lucide-react';
+import type { Obra } from '@/types/obra';
+
+export type Aba = 'resumo' | 'materiais' | 'ferro' | 'pedidos' | 'efetivo' | 'quentinhas';
 
 function subscribeOnline(callback: () => void) {
   window.addEventListener('online', callback);
@@ -18,24 +35,14 @@ function getOnlineSnapshot() {
 function getServerSnapshot() {
   return true;
 }
-import {
-  HardHat,
-  LayoutDashboard,
-  LogOut,
-  Package,
-  Ruler,
-  ShoppingCart,
-  Users,
-  UtensilsCrossed,
-  Wifi,
-  WifiOff,
-} from 'lucide-react';
-
-export type Aba = 'resumo' | 'materiais' | 'ferro' | 'pedidos' | 'efetivo' | 'quentinhas';
 
 interface Props {
   appName?: string;
-  obraNome: string;
+  obras: Obra[];
+  obraAtivaId: string;
+  onSelectObra: (obraId: string) => void;
+  onOpenNovaObra: () => void;
+  canCreateObra: boolean;
   usuarioNome: string;
   role: string;
   aba: Aba;
@@ -62,7 +69,11 @@ const NAV_ITEMS: {
 
 export function AppShell({
   appName = 'Canteiro360',
-  obraNome,
+  obras,
+  obraAtivaId,
+  onSelectObra,
+  onOpenNovaObra,
+  canCreateObra,
   usuarioNome,
   role,
   aba,
@@ -72,11 +83,11 @@ export function AppShell({
   onLogout,
   children,
 }: Props) {
-const online = useSyncExternalStore(
-  subscribeOnline,
-  getOnlineSnapshot,
-  getServerSnapshot
-);
+  const online = useSyncExternalStore(
+    subscribeOnline,
+    getOnlineSnapshot,
+    getServerSnapshot
+  );
 
   const badgeFor = (id: Aba) => {
     if (id === 'materiais' && alertasEstoque > 0) return alertasEstoque;
@@ -88,14 +99,43 @@ const online = useSyncExternalStore(
     <div className="min-h-screen flex bg-[#F4F6F9]">
       {/* Sidebar Desktop */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-slate-950 text-white p-4">
-        <div className="flex items-center gap-3 px-2 py-3 mb-6">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-lg shadow-amber-500/20">
+        <div className="flex items-center gap-3 px-2 py-3 mb-3">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-lg shadow-amber-500/20 shrink-0">
             <HardHat className="w-5 h-5 text-slate-950" />
           </div>
           <div className="min-w-0">
             <h1 className="font-extrabold text-lg tracking-tight leading-none">{appName}</h1>
-            <p className="text-[11px] text-slate-400 mt-1 truncate max-w-[155px]">{obraNome}</p>
+            <p className="text-[11px] text-slate-400 mt-1">
+              {obras.length} obra(s) ativa(s)
+            </p>
           </div>
+        </div>
+
+        {/* Seletor de obra Desktop */}
+        <div className="mb-5 px-1 space-y-2">
+          <label className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <Building2 className="w-3 h-3" /> Obra selecionada
+          </label>
+          <select
+            value={obraAtivaId}
+            onChange={(e) => onSelectObra(e.target.value)}
+            className="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs font-semibold text-white outline-none focus:border-amber-500"
+          >
+            {obras.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.nome}
+              </option>
+            ))}
+          </select>
+          {canCreateObra && (
+            <button
+              type="button"
+              onClick={onOpenNovaObra}
+              className="w-full flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 hover:border-amber-500 hover:text-amber-400 text-slate-300 text-xs font-semibold py-2 transition"
+            >
+              <Plus className="w-3.5 h-3.5" /> Nova obra
+            </button>
+          )}
         </div>
 
         <nav className="flex-1 space-y-1">
@@ -152,14 +192,11 @@ const online = useSyncExternalStore(
 
       {/* Conteúdo */}
       <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
-        <header className="sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 lg:px-8 h-16 flex items-center justify-between">
+        <header className="sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 lg:px-8 py-2.5 lg:h-16 flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <h2 className="font-bold text-slate-900 text-base lg:text-lg truncate">
               {NAV_ITEMS.find((n) => n.id === aba)?.label}
             </h2>
-            <p className="text-xs text-slate-500 truncate lg:hidden">
-              {appName} • {obraNome}
-            </p>
           </div>
 
           <div className="flex items-center gap-2">
@@ -182,6 +219,30 @@ const online = useSyncExternalStore(
             >
               <LogOut className="w-4 h-4" />
             </button>
+          </div>
+
+          {/* Seletor de obra Mobile */}
+          <div className="w-full flex items-center gap-2 lg:hidden pt-1">
+            <select
+              value={obraAtivaId}
+              onChange={(e) => onSelectObra(e.target.value)}
+              className="flex-1 min-w-0 rounded-xl bg-slate-100 border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-900 outline-none focus:border-amber-500"
+            >
+              {obras.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.nome}
+                </option>
+              ))}
+            </select>
+            {canCreateObra && (
+              <button
+                type="button"
+                onClick={onOpenNovaObra}
+                className="inline-flex items-center gap-1 rounded-xl bg-slate-900 text-white px-3 py-1.5 text-xs font-semibold shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" /> Obra
+              </button>
+            )}
           </div>
         </header>
 
