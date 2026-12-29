@@ -73,16 +73,6 @@ export interface PedidoCompra {
 
 export type TipoTrabalhador = 'fixo' | 'operador' | 'cacambeiro' | 'visitante';
 
-export interface Trabalhador {
-  id: string;
-  obra_id: string;
-  nome: string;
-  funcao: string;
-  tipo: TipoTrabalhador;
-  valor_diaria: number;
-  ativo: boolean;
-}
-
 export type TipoChavePix = 'cpf' | 'cnpj' | 'celular' | 'email' | 'aleatoria';
 
 export interface Trabalhador {

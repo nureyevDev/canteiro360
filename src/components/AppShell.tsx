@@ -1,6 +1,6 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import {
   Building2,
   HardHat,
@@ -9,6 +9,7 @@ import {
   Package,
   Plus,
   Ruler,
+  Shield,
   ShoppingCart,
   Users,
   UtensilsCrossed,
@@ -17,7 +18,14 @@ import {
 } from 'lucide-react';
 import type { Obra } from '@/types/obra';
 
-export type Aba = 'resumo' | 'materiais' | 'ferro' | 'pedidos' | 'efetivo' | 'quentinhas';
+export type Aba =
+  | 'resumo'
+  | 'materiais'
+  | 'ferro'
+  | 'pedidos'
+  | 'efetivo'
+  | 'quentinhas'
+  | 'usuarios';
 
 function subscribeOnline(callback: () => void) {
   window.addEventListener('online', callback);
@@ -50,14 +58,15 @@ interface Props {
   pedidosAbertos: number;
   onChangeAba: (aba: Aba) => void;
   onLogout: () => void;
-  children: React.ReactNode;
+  children: ReactNode;
 }
 
-const NAV_ITEMS: {
+const NAV_BASE: {
   id: Aba;
   label: string;
   shortLabel: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: ComponentType<{ className?: string }>;
+  adminOnly?: boolean;
 }[] = [
   { id: 'resumo', label: 'Visão Geral', shortLabel: 'Início', icon: LayoutDashboard },
   { id: 'materiais', label: 'Estoque', shortLabel: 'Estoque', icon: Package },
@@ -65,6 +74,13 @@ const NAV_ITEMS: {
   { id: 'pedidos', label: 'Pedidos', shortLabel: 'Pedidos', icon: ShoppingCart },
   { id: 'efetivo', label: 'Efetivo & Diárias', shortLabel: 'Efetivo', icon: Users },
   { id: 'quentinhas', label: 'Quentinhas', shortLabel: 'Comida', icon: UtensilsCrossed },
+  {
+    id: 'usuarios',
+    label: 'Usuários',
+    shortLabel: 'Users',
+    icon: Shield,
+    adminOnly: true,
+  },
 ];
 
 export function AppShell({
@@ -88,6 +104,8 @@ export function AppShell({
     getOnlineSnapshot,
     getServerSnapshot
   );
+
+  const navItems = NAV_BASE.filter((item) => !item.adminOnly || role === 'admin');
 
   const badgeFor = (id: Aba) => {
     if (id === 'materiais' && alertasEstoque > 0) return alertasEstoque;
@@ -139,7 +157,7 @@ export function AppShell({
         </div>
 
         <nav className="flex-1 space-y-1">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
             const ativo = aba === item.id;
             const badge = badgeFor(item.id);
@@ -195,7 +213,7 @@ export function AppShell({
         <header className="sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 lg:px-8 py-2.5 lg:h-16 flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <h2 className="font-bold text-slate-900 text-base lg:text-lg truncate">
-              {NAV_ITEMS.find((n) => n.id === aba)?.label}
+              {navItems.find((n) => n.id === aba)?.label}
             </h2>
           </div>
 
@@ -252,8 +270,12 @@ export function AppShell({
       </div>
 
       {/* Bottom Navigation Mobile */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1 py-1.5 grid grid-cols-6">
-        {NAV_ITEMS.map((item) => {
+      <nav
+        className={`lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1 py-1.5 grid ${
+          navItems.length > 6 ? 'grid-cols-7' : 'grid-cols-6'
+        }`}
+      >
+        {navItems.map((item) => {
           const Icon = item.icon;
           const ativo = aba === item.id;
           const badge = badgeFor(item.id);

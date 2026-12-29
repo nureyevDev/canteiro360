@@ -16,6 +16,7 @@ import { PedidosPanel } from '@/components/PedidosPanel';
 import { EfetivoPanel } from '@/components/EfetivoPanel';
 import { QuentinhasPanel } from '@/components/QuentinhasPanel';
 import { NovaObraModal } from '@/components/NovaObraModal';
+import { UsuariosPanel } from '@/components/UsuariosPanel';
 import type {
   Material,
   Movimentacao,
@@ -41,12 +42,10 @@ export default function HomePage() {
   const [showNovaObra, setShowNovaObra] = useState(false);
   const [aba, setAba] = useState<Aba>('resumo');
 
-  // Form da primeira obra
   const [novaObraNome, setNovaObraNome] = useState('Obra Principal');
   const [novaObraEnd, setNovaObraEnd] = useState('');
   const [criandoObra, setCriandoObra] = useState(false);
 
-  // Dados em tempo real da obra selecionada
   const [materiais, setMateriais] = useState<Material[]>([]);
   const [movimentacoes, setMovimentacoes] = useState<Movimentacao[]>([]);
   const [pedidos, setPedidos] = useState<PedidoCompra[]>([]);
@@ -74,7 +73,6 @@ export default function HomePage() {
     }
   }
 
-  // 1. Sessão Firebase Auth
   useEffect(() => {
     return onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
@@ -90,7 +88,6 @@ export default function HomePage() {
     });
   }, []);
 
-  // 2. Perfil do usuário em tempo real
   useEffect(() => {
     if (!user) return;
     return onSnapshot(
@@ -111,7 +108,6 @@ export default function HomePage() {
     );
   }, [user]);
 
-  // 3. Todas as obras ativas em tempo real
   useEffect(() => {
     if (!profile) return;
     const q = query(collection(db, 'obras'), where('ativa', '==', true));
@@ -132,7 +128,6 @@ export default function HomePage() {
     });
   }, [profile]);
 
-  // 4. Assinaturas em tempo real da obra selecionada
   useEffect(() => {
     if (!obraAtiva?.id) return;
     const oid = obraAtiva.id;
@@ -249,7 +244,6 @@ export default function HomePage() {
     );
   }
 
-  // Tela inicial se ainda não existir nenhuma obra ativa
   if (!obraAtiva) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F4F6F9] p-4">
@@ -396,6 +390,9 @@ export default function HomePage() {
             registros={quentinhas}
             canEdit={canEdit}
           />
+        )}
+        {aba === 'usuarios' && profile.role === 'admin' && (
+          <UsuariosPanel currentUserId={user.uid} />
         )}
       </AppShell>
 

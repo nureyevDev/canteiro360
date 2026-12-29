@@ -12,10 +12,16 @@ export const metadata: Metadata = {
   title: 'Canteiro360 — Gestão de Obra',
   description:
     'Controle em tempo real de estoque, ferro NBR 7480, pedidos, efetivo, diárias e quentinhas.',
+  applicationName: 'Canteiro360',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Canteiro360°',
+  },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0F172A',
+  themeColor: '#013273',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,

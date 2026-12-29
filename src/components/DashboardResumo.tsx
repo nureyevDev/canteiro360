@@ -60,8 +60,14 @@ export function DashboardResumo({
       return acc + (p.status === 'presente' ? val : p.status === 'meia' ? val / 2 : 0);
     }, 0);
 
-  const totalQtdComida = quentinhas.reduce((acc, q) => acc + Number(q.quantidade), 0);
-  const totalValorComida = quentinhas.reduce(
+  const quentinhasQuinzena = quentinhas.filter(
+    (q) => q.data >= quinzena.inicio && q.data <= quinzena.fim
+  );
+  const totalQtdComida = quentinhasQuinzena.reduce(
+    (acc, q) => acc + Number(q.quantidade),
+    0
+  );
+  const totalValorComida = quentinhasQuinzena.reduce(
     (acc, q) => acc + Number(q.quantidade) * Number(q.valor_unitario),
     0
   );
@@ -78,7 +84,7 @@ export function DashboardResumo({
     {
       label: 'Alimentação',
       value: `${totalQtdComida} un.`,
-      sub: formatMoeda(totalValorComida),
+      sub: `${formatDataBR(quinzena.inicio).slice(0, 5)} a ${formatDataBR(quinzena.fim).slice(0, 5)} · ${formatMoeda(totalValorComida)}`,
       icon: UtensilsCrossed,
       color: 'bg-blue-50 text-blue-700',
       aba: 'quentinhas' as Aba,
